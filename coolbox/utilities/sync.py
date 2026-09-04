@@ -42,7 +42,11 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
     if min_value is None or max_value is None:
         mins, maxs = [], []
         for track in tracks:
-            data = track.fetch_data(gr, gr2=gr2)
+            # fetch_plot_data (not fetch_data) so min_value/max_value end up
+            # in the same space actually compared against at plot time -
+            # e.g. Cool/DotHiC's default log transform is applied here, not
+            # in fetch_data's raw matrix.
+            data = track.fetch_plot_data(gr, gr2=gr2)
             if isinstance(data, pd.DataFrame):
                 if data.shape[0] == 0:
                     continue
