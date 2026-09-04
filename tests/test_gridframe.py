@@ -102,3 +102,17 @@ def test_sync_value_range_explicit(data_dir, test_itv, test_interval):
     assert min_ == -5 and max_ == 5
     assert bw1.properties['min_value'] == -5
     assert bw2.properties['max_value'] == 5
+
+
+def test_sync_value_range_str_gr_and_log_transform(data_dir, test_itv):
+    # Cool defaults to style='window' (HicMatBase.fetch_window_genome_range
+    # requires a real GenomeRange, not a str) and transform='log' (so the
+    # synced range must be in log space, not the raw 0-1 contact range).
+    cool1 = Cool(f"{data_dir}/cool_{test_itv}.mcool")
+    cool2 = Cool(f"{data_dir}/cool_{test_itv}.mcool")
+
+    min_, max_ = sync_value_range([cool1, cool2], "chr9:4000000-6000000")
+
+    assert max_ < 0  # log of a contact frequency in (0, 1) is negative
+    assert cool1.properties['min_value'] == min_
+    assert cool2.properties['max_value'] == max_

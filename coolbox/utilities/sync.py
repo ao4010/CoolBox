@@ -39,6 +39,11 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
     (min_value, max_value) : tuple of float
         The range that was applied.
     """
+    if not isinstance(gr, GenomeRange):
+        gr = GenomeRange(gr)
+    if gr2 is not None and not isinstance(gr2, GenomeRange):
+        gr2 = GenomeRange(gr2)
+
     if min_value is None or max_value is None:
         mins, maxs = [], []
         for track in tracks:
