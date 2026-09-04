@@ -272,7 +272,9 @@ class TabFileReaderWithOxbow(TabFileReader):
         elif suffix in ['.bw', '.bigwig']:
             ds = ox.from_bigwig(self.path)
         elif suffix == '.bam':
-            ds = ox.from_bam(self.path)
+            # with_tags() opts in to a "tags" column; newer oxbow versions
+            # omit it by default.
+            ds = ox.from_bam(self.path).with_tags()
         else:
             raise NotImplementedError(f"Unsupported file type: {suffix}")
         self.ds = ds
@@ -294,9 +296,17 @@ class TabFileReaderWithOxbow(TabFileReader):
                     df.rename(columns={'seqid': 'seqname'}, inplace=True)
                 if 'attributes' in df.columns:
                     df['attributes'] = df['attributes'].apply(_dict_to_gtf_attr)
+                else:
+                    # Newer oxbow versions don't reliably populate a nested
+                    # "attributes" column, so source the raw 9th GTF column
+                    # directly via tabix instead (same bgzip-indexed file,
+                    # same region, so row order/count match).
+                    raw_rows = list(tabix_query(self.path, gr, split=True))
+                    if len(raw_rows) == len(df):
+                        df['attributes'] = [row[8] if len(row) > 8 else '' for row in raw_rows]
             df = _convert_dtype(df)
-        except ValueError as e:
-            # empty region
+        except (ValueError, KeyError) as e:
+            # empty region (including a chromosome absent from the file's index)
             log.error(str(e))
             df = pd.DataFrame(columns=self.columns)
         return df
