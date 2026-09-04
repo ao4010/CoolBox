@@ -74,3 +74,4 @@ from coolbox.core.coverage import *
 from coolbox.core.browser import *
 from coolbox.core.frame.superframe import JointView
 from coolbox.utilities.genome import GenomeRange
+from coolbox.utilities.sync import sync_value_range

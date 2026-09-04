@@ -7,6 +7,7 @@ from .filetool import *
 from .fmtconvert import *
 from .genome import *
 from .logtools import *
+from .sync import *
 
 
 def op_err_msg(a, b, op='+'):
