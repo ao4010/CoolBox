@@ -32,7 +32,22 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
 
     min_value, max_value : float, optional
         Explicit shared range. If either is omitted, it's computed as the
-        min/max across all `tracks`' data for `gr`/`gr2`.
+        min/max across all `tracks`' data for `gr`/`gr2`. For matrix-style
+        (e.g. Cool/DotHiC) tracks, this excludes bins at each track's
+        absolute floor when computing min_value, matching
+        `HicMatBase.matrix_val_range`'s own 'auto' behavior - see the Notes
+        below.
+
+    Notes
+    -----
+    For matrix-style tracks, bins with no observed contacts are filled with
+    a tiny sentinel value before any log transform (`fill_zero_nan`), which
+    can make up the majority of bins in a sparse region. Including that
+    sentinel in an auto-computed min_value drags it so far down that the
+    real dynamic range collapses into a thin band near max_value - visually,
+    every track looks uniformly saturated and fine structure disappears.
+    This is excluded the same way `matrix_val_range`'s own 'auto' mode
+    already does per-track.
 
     Returns
     -------
@@ -62,7 +77,16 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
                 finite = arr[np.isfinite(arr)]
                 if finite.size == 0:
                     continue
-                mins.append(finite.min())
+                # Match HicMatBase.matrix_val_range's own 'auto' behavior:
+                # exclude bins at the absolute floor. For Cool/DotHiC these
+                # are ProcessHicMat.fill_zero_nan's SMALL_VALUE sentinel
+                # (log-transformed to a large negative outlier) used to
+                # fill zero/NaN bins - not real signal. Including it drags
+                # min_value down so far that the real dynamic range
+                # collapses into a thin band near max_value.
+                floor = finite.min()
+                above_floor = finite[finite > floor]
+                mins.append(above_floor.min() if above_floor.size > 0 else floor)
                 maxs.append(finite.max())
         if not mins:
             raise ValueError("None of the given tracks returned data for the given range.")

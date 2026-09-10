@@ -116,3 +116,26 @@ def test_sync_value_range_str_gr_and_log_transform(data_dir, test_itv):
     assert max_ < 0  # log of a contact frequency in (0, 1) is negative
     assert cool1.properties['min_value'] == min_
     assert cool2.properties['max_value'] == max_
+
+
+def test_sync_value_range_excludes_matrix_floor(data_dir, test_itv, test_interval):
+    # In this test region, most bins have no observed contacts and are
+    # filled with fill_zero_nan's tiny sentinel before the log transform,
+    # producing a large negative outlier floor that isn't real signal.
+    # sync_value_range must exclude it from min_value, the same way
+    # HicMatBase.matrix_val_range's own 'auto' mode already does.
+    import numpy as np
+
+    cool1 = Cool(f"{data_dir}/cool_{test_itv}.mcool")
+    cool2 = Cool(f"{data_dir}/cool_{test_itv}.mcool")
+
+    arr = np.asarray(cool1.fetch_plot_data(test_interval))
+    finite = arr[np.isfinite(arr)]
+    floor = finite.min()
+    assert (finite == floor).sum() > finite.size / 2  # confirms this test data hits the bug
+
+    min_, max_ = sync_value_range([cool1, cool2], test_interval)
+
+    assert min_ > floor
+    assert min_ == finite[finite > floor].min()
+    assert cool1.properties['min_value'] == min_
