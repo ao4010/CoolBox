@@ -32,6 +32,7 @@ class DataFrameBedGraph(BedGraph):
     """
 
     def __init__(self, df, value_col, **kwargs):
+        kwargs.setdefault('label', value_col)
         properties = BedGraph.DEFAULT_PROPERTIES.copy()
         properties.update(kwargs)
         # Skip BedGraph.__init__ (it requires a file path and builds a

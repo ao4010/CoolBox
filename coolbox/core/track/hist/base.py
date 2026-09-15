@@ -57,6 +57,14 @@ class HistBase(Track, PlotHist):
 
     min_value : {float, 'auto'}, optional
         Min value of track. 'auto' for specify max value automatically, default 'auto'.
+
+    label : str, optional
+        Legend label for this track's curve. Only used when `style` is
+        'line' or 'fill'. Default None (no legend entry).
+
+    show_legend : bool, optional
+        Draw a legend once this track and any attached Coverage overlays
+        have all been plotted, picking up their `label`s. Default False.
     """
 
     STYLE_LINE = "line"
@@ -79,7 +87,9 @@ class HistBase(Track, PlotHist):
         "orientation": None,
         "data_range_style": "y-axis",
         "min_value": "auto",
-        "max_value": "auto"
+        "max_value": "auto",
+        "label": None,
+        "show_legend": False,
     }
 
     def __init__(self, **kwargs):
@@ -90,6 +100,14 @@ class HistBase(Track, PlotHist):
         })
         super().__init__(properties)
         self.genome_range = [None, None]
+
+    def plot_coverages(self, ax, gr: GenomeRange, gr2: GenomeRange):
+        super().plot_coverages(ax, gr, gr2)
+        # format_properties (Track.__init__) converts bool properties to
+        # 'yes'/'no' strings - a bare `if self.properties.get(...)` check
+        # would treat the string 'no' as truthy, so compare explicitly.
+        if self.properties.get('show_legend') in (True, 'yes'):
+            ax.legend()
 
     def plot(self, ax, gr: GenomeRange, **kwargs):
         log.debug("plotting {}".format(self.properties.get('file', None)))
