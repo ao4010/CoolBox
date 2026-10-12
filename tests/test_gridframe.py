@@ -139,3 +139,59 @@ def test_sync_value_range_excludes_matrix_floor(data_dir, test_itv, test_interva
     assert min_ > floor
     assert min_ == finite[finite > floor].min()
     assert cool1.properties['min_value'] == min_
+
+
+def test_sync_value_range_percentile_matches_minmax_at_0_100(data_dir, test_itv, test_interval):
+    bw1 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    bw2 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    min_lit, max_lit = sync_value_range([bw1, bw2], test_interval)
+
+    bw3 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    bw4 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    min_pct, max_pct = sync_value_range([bw3, bw4], test_interval, percentile=(0, 100))
+
+    assert min_pct == pytest.approx(min_lit)
+    assert max_pct == pytest.approx(max_lit)
+
+
+def test_sync_value_range_percentile_narrower_than_minmax(data_dir, test_itv, test_interval):
+    bw1 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    bw2 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    min_lit, max_lit = sync_value_range([bw1, bw2], test_interval)
+
+    bw3 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    bw4 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    min_pct, max_pct = sync_value_range([bw3, bw4], test_interval, percentile=(25, 75))
+
+    assert min_pct >= min_lit
+    assert max_pct <= max_lit
+    assert (min_pct, max_pct) != (min_lit, max_lit)
+
+
+def test_sync_value_range_percentile_excludes_matrix_floor(data_dir, test_itv, test_interval):
+    # Even a low percentile must not land on the sentinel floor - it's
+    # excluded from the pooled data before percentiles are computed at all,
+    # not just clipped away by chance.
+    import numpy as np
+
+    cool1 = Cool(f"{data_dir}/cool_{test_itv}.mcool")
+    cool2 = Cool(f"{data_dir}/cool_{test_itv}.mcool")
+
+    arr = np.asarray(cool1.fetch_plot_data(test_interval))
+    finite = arr[np.isfinite(arr)]
+    floor = finite.min()
+
+    min_, max_ = sync_value_range([cool1, cool2], test_interval, percentile=(1, 99))
+
+    assert min_ > floor
+    assert cool1.properties['min_value'] == min_
+
+
+def test_sync_value_range_percentile_respects_explicit_override(data_dir, test_itv, test_interval):
+    bw1 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+    bw2 = BigWig(f"{data_dir}/bigwig_{test_itv}.bw")
+
+    min_, max_ = sync_value_range([bw1, bw2], test_interval, min_value=-100, percentile=(2, 98))
+
+    assert min_ == -100
+    assert bw1.properties['min_value'] == -100

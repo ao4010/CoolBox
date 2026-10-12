@@ -6,7 +6,8 @@ from .genome import GenomeRange
 __all__ = ["sync_value_range"]
 
 
-def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value=None, max_value=None):
+def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value=None, max_value=None,
+                     percentile=None):
     """
     Set a matching value range on all given tracks, so they can be compared
     directly against each other.
@@ -31,12 +32,23 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
         Second genomic range, for 2D tracks (e.g. Cool/DotHiC).
 
     min_value, max_value : float, optional
-        Explicit shared range. If either is omitted, it's computed as the
-        min/max across all `tracks`' data for `gr`/`gr2`. For matrix-style
+        Explicit shared range. If either is omitted, it's computed from all
+        `tracks`' data for `gr`/`gr2` - as the literal min/max by default,
+        or as `percentile` of the pooled data if given. For matrix-style
         (e.g. Cool/DotHiC) tracks, this excludes bins at each track's
-        absolute floor when computing min_value, matching
-        `HicMatBase.matrix_val_range`'s own 'auto' behavior - see the Notes
-        below.
+        absolute floor first either way, matching `HicMatBase.matrix_val_range`'s
+        own 'auto' behavior - see the Notes below.
+
+    percentile : (float, float), optional
+        If given, and either `min_value` or `max_value` is not given
+        explicitly, compute the missing one as this percentile (e.g.
+        `(2, 98)`) of all `tracks`' pooled data instead of the literal
+        min/max. Robust to a handful of extreme values (e.g. the strong
+        near-diagonal signal in a Hi-C matrix, or a few outlier
+        observed/expected ratios) dominating the range - see the Notes
+        below for why that matters when syncing two tracks with different
+        natural dynamic ranges. Ignored if both `min_value` and `max_value`
+        are given explicitly.
 
     Notes
     -----
@@ -47,7 +59,18 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
     real dynamic range collapses into a thin band near max_value - visually,
     every track looks uniformly saturated and fine structure disappears.
     This is excluded the same way `matrix_val_range`'s own 'auto' mode
-    already does per-track.
+    already does per-track, whether or not `percentile` is given.
+
+    Separately: syncing the literal min/max of two tracks with different
+    natural ranges can shift one track's own values toward the saturated
+    end of the scale even though neither its own min nor max changed by
+    much in isolation - e.g. if one track's own minimum is higher than the
+    other's, syncing pulls its floor down to match, which pushes all of
+    its real values higher in the shared color range. `percentile` doesn't
+    eliminate this trade-off (some information is genuinely lost whenever
+    two different distributions share one scale), but pooling across both
+    tracks before picking a percentile is far less sensitive to a handful
+    of outlier bins driving that shift than the literal min/max is.
 
     Returns
     -------
@@ -60,7 +83,7 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
         gr2 = GenomeRange(gr2)
 
     if min_value is None or max_value is None:
-        mins, maxs = [], []
+        mins, maxs, pooled = [], [], []
         for track in tracks:
             # fetch_plot_data (not fetch_data) so min_value/max_value end up
             # in the same space actually compared against at plot time -
@@ -70,8 +93,14 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
             if isinstance(data, pd.DataFrame):
                 if data.shape[0] == 0:
                     continue
-                mins.append(data['value'].min())
-                maxs.append(data['value'].max())
+                values = data['value'].to_numpy()
+                values = values[np.isfinite(values)]
+                if values.size == 0:
+                    continue
+                mins.append(values.min())
+                maxs.append(values.max())
+                if percentile is not None:
+                    pooled.append(values)
             else:
                 arr = np.asarray(data)
                 finite = arr[np.isfinite(arr)]
@@ -88,12 +117,23 @@ def sync_value_range(tracks, gr: GenomeRange, gr2: GenomeRange = None, min_value
                 above_floor = finite[finite > floor]
                 mins.append(above_floor.min() if above_floor.size > 0 else floor)
                 maxs.append(finite.max())
+                if percentile is not None:
+                    pooled.append(above_floor if above_floor.size > 0 else finite)
         if not mins:
             raise ValueError("None of the given tracks returned data for the given range.")
-        if min_value is None:
-            min_value = min(mins)
-        if max_value is None:
-            max_value = max(maxs)
+
+        if percentile is not None:
+            pooled_values = np.concatenate(pooled)
+            lo_pct, hi_pct = percentile
+            if min_value is None:
+                min_value = float(np.percentile(pooled_values, lo_pct))
+            if max_value is None:
+                max_value = float(np.percentile(pooled_values, hi_pct))
+        else:
+            if min_value is None:
+                min_value = min(mins)
+            if max_value is None:
+                max_value = max(maxs)
 
     for track in tracks:
         track.properties['min_value'] = min_value
