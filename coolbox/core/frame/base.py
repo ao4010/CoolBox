@@ -82,7 +82,7 @@ class FrameBase(abc.ABC):
         if gr:
             self.current_range = gr if isinstance(gr, GenomeRange) else GenomeRange(gr)
         if gr2:
-            self.current_range2 = gr if isinstance(gr2, GenomeRange) else GenomeRange(gr2)
+            self.current_range2 = gr2 if isinstance(gr2, GenomeRange) else GenomeRange(gr2)
 
     def fetch_data(self, gr: GR = None, gr2: GR = None):
         self.goto(gr, gr2)
