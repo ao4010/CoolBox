@@ -254,11 +254,12 @@ class TabFileReader(abc.ABC):
 def _dict_to_gtf_attr(attr_dict):
     """Convert a dictionary to a GTF attribute string. 
     For recovery the GTF attribute column fetched by TabFileReaderWithOxbow. """
-    valid_items = {
-        k: v for k, v in attr_dict.items()
-        if v is not None and v != ''
-    }
-    return ' '.join([f'{k} "{v}";' for k, v in valid_items.items()])
+    parts = []
+    for key, value in attr_dict.items():
+        # Repeatable keys such as "tag" arrive as arrays; GTF writes one entry per value.
+        values = value if isinstance(value, (list, tuple, np.ndarray)) else [value]
+        parts.extend(f'{key} "{item}";' for item in values if item is not None and item != '')
+    return ' '.join(parts)
 
 
 class TabFileReaderWithOxbow(TabFileReader):
@@ -267,6 +268,9 @@ class TabFileReaderWithOxbow(TabFileReader):
         suffix = self.suffix
         if suffix == ".gtf":
             ds = ox.from_gtf(self.path)
+            # Oxbow 0.7+ omits variable attributes unless explicitly enabled.
+            if hasattr(ds, "with_attributes"):
+                ds = ds.with_attributes()
         elif suffix in [".bed", ".bedgraph", ".bg"]:
             ds = ox.from_bed(self.path)
         elif suffix in ['.bw', '.bigwig']:
@@ -570,4 +574,3 @@ def get_indexed_tab_reader(
             log.warning(f"Try to use TabFileReaderInMemory instead")
             reader = TabFileReaderInMemory(path, columns=columns)
             return reader
-

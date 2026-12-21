@@ -65,6 +65,9 @@ class HistBase(Track, PlotHist):
     show_legend : bool, optional
         Draw a legend once this track and any attached Coverage overlays
         have all been plotted, picking up their `label`s. Default False.
+        
+    spine: {float}, optional
+        Width of a horizon spine draw at the threshold.
     """
 
     STYLE_LINE = "line"
@@ -139,6 +142,11 @@ class HistBase(Track, PlotHist):
         indexes, values = data
         self.plot_hist(ax, gr, indexes, values)
         self.plot_label()
+
+        if "spine" in self.properties:
+            ax.spines['bottom'].set_position(('data', self.properties["threshold"]))
+            ax.spines['bottom'].set_linewidth(self.properties["spine"])
+            ax.spines['bottom'].set_visible(True)
 
     def fetch_plot_data(self, gr: GenomeRange, **kwargs) -> HistData:
         """
