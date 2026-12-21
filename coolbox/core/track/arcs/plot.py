@@ -155,16 +155,17 @@ class PlotContacts(object):
             h = ((ed1 - st1) / 2) / math.cos(math.pi / 4)
             return x, y, (w, h)
 
+        # Rectangle is anchored at its corner, so the matrix styles return the loop's start corner, not its center.
         def pos_matrix_upper(st1, ed1, st2, ed2):
-            x = (st2 + ed2) / 2
-            y = (st1 + ed1) / 2
+            x = st2
+            y = st1
             w = ed2 - st2
             h = ed1 - st1
             return x, y, (w, h)
 
         def pos_matrix_lower(st1, ed1, st2, ed2):
-            x = (st1 + ed1) / 2
-            y = (st2 + ed2) / 2
+            x = st1
+            y = st2
             w = ed1 - st1
             h = ed2 - st2
             return x, y, (w, h)

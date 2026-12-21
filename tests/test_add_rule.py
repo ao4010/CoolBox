@@ -18,7 +18,7 @@
 from coolbox.core.track.base import Track
 from coolbox.core.frame import Frame
 from coolbox.core.feature import Feature
-from coolbox.core.coverage.base import Coverage
+from coolbox.core.coverage.base import Coverage, CoverageStack
 from coolbox.core.browser import WidgetsPanel, Browser
 
 
@@ -69,3 +69,56 @@ def test_frame_compose():
     frame3 = Track({}) + Track({})
     frame = frame1 + frame2 + frame3
     assert len(frame.tracks) == 6
+
+
+def test_track_add_coverage_does_not_mutate_original():
+    original = Track({})
+    cov = Coverage({})
+    combined = original + cov
+    assert combined.coverages == [cov]
+    assert original.coverages == []
+    assert original.coverages is not combined.coverages
+
+
+def test_coverage_add_track_does_not_mutate_original():
+    original = Track({})
+    cov = Coverage({})
+    combined = cov + original
+    assert combined.coverages == [cov]
+    assert original.coverages == []
+    assert original.coverages is not combined.coverages
+
+
+def test_track_add_coverage_stack_does_not_mutate_original():
+    original = Track({})
+    cov1, cov2 = Coverage({}), Coverage({})
+    stack = cov1 + cov2
+    assert isinstance(stack, CoverageStack)
+    combined = original + stack
+    assert combined.coverages == [cov1, cov2]
+    assert original.coverages == []
+    assert original.coverages is not combined.coverages
+
+
+def test_coverage_stack_add_track_does_not_mutate_original():
+    original = Track({})
+    cov1, cov2 = Coverage({}), Coverage({})
+    stack = cov1 + cov2
+    combined = stack + original
+    assert combined.coverages == [cov1, cov2]
+    assert original.coverages == []
+    assert original.coverages is not combined.coverages
+
+
+def test_reusing_original_track_stays_independent_across_combinations():
+    # This is the exact scenario reported: building `track + cov_a` must not
+    # cause a separately-built `track + cov_b` (or `track` plotted alone) to
+    # also carry cov_a.
+    original = Track({})
+    cov_a = Coverage({})
+    cov_b = Coverage({})
+    combined_a = original + cov_a
+    combined_b = original + cov_b
+    assert combined_a.coverages == [cov_a]
+    assert combined_b.coverages == [cov_b]
+    assert original.coverages == []

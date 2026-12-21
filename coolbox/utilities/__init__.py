@@ -7,6 +7,7 @@ from .filetool import *
 from .fmtconvert import *
 from .genome import *
 from .logtools import *
+from .sync import *
 
 
 def op_err_msg(a, b, op='+'):
@@ -37,7 +38,7 @@ BUILT_IN_GENOMES = {
 
 FEATURES_STACK_NAME = "__COOLBOX_FEATURE_STACK__"
 COVERAGE_STACK_NAME = "__COOLBOX_COVERAGE_STACK__"
-IGNORE_TYPE_CHANGE = ['title','name']
+IGNORE_TYPE_CHANGE = ['title','name','label']
 
 def get_feature_stack():
     global_scope = globals()

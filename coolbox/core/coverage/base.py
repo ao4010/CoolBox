@@ -66,6 +66,8 @@ class Coverage(object):
 
         if isinstance(other, Track):
             result = copy(other)
+            # copy() is shallow - see the matching note in Track.__add__.
+            result.coverages = list(result.coverages)
             result.append_coverage(self)
             return result
         elif isinstance(other, FrameBase):
@@ -151,6 +153,8 @@ class CoverageStack(object):
             return result
         elif isinstance(other, Track):
             result = copy(other)
+            # copy() is shallow - see the matching note in Track.__add__.
+            result.coverages = list(result.coverages)
             result.pile_coverages(self.coverages, pos='bottom')
             return result
         elif isinstance(other, FrameBase):

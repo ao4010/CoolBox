@@ -179,10 +179,15 @@ class Track(object, metaclass=NumpyDocInheritor):
             return other.__add__(result)
         elif isinstance(other, Coverage):
             result = copy(self)
+            # copy() is shallow, so result.coverages would otherwise be the
+            # same list object as self.coverages - appending to one would
+            # silently mutate the other too.
+            result.coverages = list(result.coverages)
             result.append_coverage(other)
             return result
         elif isinstance(other, CoverageStack):
             result = copy(self)
+            result.coverages = list(result.coverages)
             result.pile_coverages(other.coverages, pos='top')
             return result
         else:

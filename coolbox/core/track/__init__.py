@@ -6,13 +6,13 @@ from .pseudo import Spacer, HLine, XAxis, ChromName
 from .bed import BedBase, BED  # no all-in class/function
 from .tad import TAD
 from .hicmat import HicMatBase, Cool, DotHiC, HiCDiff, Selfish, HiCMat
-from .hist import HistBase, BedGraph, BigWig, ABCompartment, DiScore, InsuScore, Virtual4C, BAMCov, SNP, Hist
+from .hist import HistBase, BedGraph, DataFrameBedGraph, BigWig, ABCompartment, DiScore, InsuScore, Virtual4C, BAMCov, SNP, Hist
 from .arcs import ArcsBase, Pairs, BEDPE, HiCPeaks, Arcs
 
 __all__ = [
     "Track", "BAM", "GTF", "Ideogram", "Spacer", "HLine",
     "XAxis", "ChromName", "BedBase", "BED", "TAD", "HicMatBase",
     "Cool", "DotHiC", "HiCDiff", "Selfish", "HiCMat", "HistBase",
-    "BedGraph", "BigWig", "ABCompartment", "DiScore", "InsuScore",
+    "BedGraph", "DataFrameBedGraph", "BigWig", "ABCompartment", "DiScore", "InsuScore",
     "Virtual4C", "BAMCov", "SNP", "Hist", "ArcsBase", "Pairs", "BEDPE", "HiCPeaks", "Arcs",
 ]

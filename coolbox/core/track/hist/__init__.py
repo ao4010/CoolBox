@@ -1,5 +1,6 @@
 from .base import HistBase
 from .bedgraph import BedGraph
+from .dataframe_bedgraph import DataFrameBedGraph
 from .bigwig import BigWig
 from .hicfeature import DiScore, InsuScore, Virtual4C
 from .bam import BAMCov

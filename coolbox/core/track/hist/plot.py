@@ -48,7 +48,7 @@ class PlotHist(object):
         ax.fill_between(indexes, 0, values, where=(values < threshold),
                         linewidth=0.1, color=self.properties['color'],
                         facecolor=self.properties['color'],
-                        alpha=alpha)
+                        alpha=alpha, label=self.properties.get('label'))
 
     def plot_scatter(self, ax, indexes: np.ndarray, values: np.ndarray):
         threshold = self.properties.get("threshold", float("inf"))
@@ -74,15 +74,16 @@ class PlotHist(object):
         alpha = self.properties.get("alpha", 1.0)
         threshold = float(self.properties.get("threshold"))
         threshold_color = self.properties.get("threshold_color")
+        label = self.properties.get('label')
         if threshold and np.sum(values > threshold) > 0:
             masked_g = values.copy()
             masked_g[masked_g < threshold] = np.nan
             ax.plot(indexes, masked_g, fmt, linewidth=line_width, color=threshold_color, alpha=alpha)
             masked_l = values.copy()
             masked_l[masked_l >= threshold] = np.nan
-            ax.plot(indexes, masked_l, fmt, linewidth=line_width, color=color, alpha=alpha)
+            ax.plot(indexes, masked_l, fmt, linewidth=line_width, color=color, alpha=alpha, label=label)
         else:
-            ax.plot(indexes, values, fmt, linewidth=line_width, color=color, alpha=alpha)
+            ax.plot(indexes, values, fmt, linewidth=line_width, color=color, alpha=alpha, label=label)
 
     def plot_stairs(self, ax, gr, values, fill=True):
         if len(values.shape) == 2:

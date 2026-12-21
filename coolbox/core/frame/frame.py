@@ -1,7 +1,6 @@
 from copy import copy
 from collections import OrderedDict
 
-import matplotlib
 import matplotlib.pyplot as plt
 import mpl_toolkits.axisartist as axisartist
 
@@ -156,6 +155,82 @@ class Frame(FrameBase):
                 heights.append(default_height)
         return heights
 
+    def natural_size(self):
+        """
+        The (width, height) this frame will occupy when plotted, in cm,
+        given its current tracks and `current_range`.
+
+        Must be called after `goto()` (or `plot()`), since some tracks
+        (e.g. TAD) size themselves based on the actual genomic range.
+
+        Returns
+        -------
+        (width, height) : tuple of float
+        """
+        tracks_height = self.get_tracks_height()
+        return self.properties['width'], sum(tracks_height)
+
+    def _plot_into(self, fig, subplot_spec, gr: GenomeRange, gr2: GenomeRange = None):
+        """
+        Lay out this frame's tracks into `subplot_spec`, a region of `fig`,
+        instead of creating a new figure for them. This is the shared
+        implementation behind both standalone `plot()` (which hands it a
+        whole-figure spec) and `GridFrame` (which hands it one grid cell).
+        """
+        tracks_height = self.get_tracks_height()
+
+        # Shrink `subplot_spec` down to the frame's own margins first, the
+        # same way `plot()` used to via a figure-global `subplots_adjust` -
+        # done here instead so it applies identically whether this frame
+        # owns the whole figure or is nested inside a GridFrame cell.
+        margins = self.properties['margins']
+        left, right = margins['left'], margins['right']
+        bottom, top = margins['bottom'], margins['top']
+        margin_gs = subplot_spec.subgridspec(
+            3, 3,
+            width_ratios=[left, right - left, 1 - right],
+            height_ratios=[1 - top, top - bottom, bottom],
+            wspace=0, hspace=0)
+        subplot_spec = margin_gs[1, 1]
+
+        grids = subplot_spec.subgridspec(
+            len(tracks_height), 3,
+            height_ratios=tracks_height,
+            width_ratios=self.properties['width_ratios'],
+            wspace=0, hspace=0.0)
+
+        for idx, track in enumerate(self.tracks.values()):
+            y_ax = fig.add_subplot(grids[idx, 0])
+            y_ax.set_axis_off()
+
+            ax = axisartist.Subplot(fig, grids[idx, 1])
+            fig.add_subplot(ax)
+            ax.axis[:].set_visible(False)
+            ax.patch.set_visible(False)
+
+            label_ax = fig.add_subplot(grids[idx, 2])
+            label_ax.set_axis_off()
+
+            track.label_ax = label_ax
+            track.y_ax = y_ax
+            try:
+                # Attention, copy is necessary, otherwise GenomeRange may change due to call of gr.change_chrom_names
+                track.plot(ax, copy(gr), gr2=copy(gr2))
+
+            except Exception as e:
+                import sys, os
+                exc_type, exc_obj, exc_tb = sys.exc_info()
+                fname = exc_tb.tb_frame.f_code.co_filename
+                log.error("Error occured when plot track:\n"
+                          "\ttrack name: {}\n\ttrack type:{}\n"
+                          "\tError: {} {}\n"
+                          "\toccurred in \"{}\", line {}".format(
+                    track.name, type(track),
+                    type(e), str(e), fname, exc_tb.tb_lineno)
+                )
+                log.exception(e)
+            track.plot_coverages(ax, gr, gr2)
+
     def plot(self, *args, close_fig=True):
         """
         Plot all tracks.
@@ -185,60 +260,15 @@ class Frame(FrameBase):
         # cache for the previous GenomeRange
         self.goto(gr, gr2)
 
-        tracks_height = self.get_tracks_height()
-        self.properties['height'] = sum(tracks_height)
+        width, height = self.natural_size()
+        self.properties['height'] = height
 
-        fig = plt.figure(figsize=cm2inch(self.properties['width'],
-                                         self.properties['height']))
+        fig = plt.figure(figsize=cm2inch(width, height))
         if 'title' in self.properties:
             fig.suptitle(self.properties['title'])
 
-        grids = matplotlib.gridspec.GridSpec(
-            len(tracks_height), 3,
-            height_ratios=tracks_height,
-            width_ratios=self.properties['width_ratios'])
-
-        axis_list = []
-        for idx, track in enumerate(self.tracks.values()):
-            y_ax = plt.subplot(grids[idx, 0])
-            y_ax.set_axis_off()
-
-            ax = axisartist.Subplot(fig, grids[idx, 1])
-            fig.add_subplot(ax)
-            ax.axis[:].set_visible(False)
-            ax.patch.set_visible(False)
-
-            label_ax = plt.subplot(grids[idx, 2])
-            label_ax.set_axis_off()
-
-            track.label_ax = label_ax
-            track.y_ax = y_ax
-            try:
-                # Attention, copy is necessary, otherwise GenomeRange may change due to call of gr.change_chrom_names
-                track.plot(ax, copy(gr), gr2=copy(gr2))
-
-            except Exception as e:
-                import sys, os
-                exc_type, exc_obj, exc_tb = sys.exc_info()
-                fname = exc_tb.tb_frame.f_code.co_filename
-                log.error("Error occured when plot track:\n"
-                          "\ttrack name: {}\n\ttrack type:{}\n"
-                          "\tError: {} {}\n"
-                          "\toccurred in \"{}\", line {}".format(
-                    track.name, type(track),
-                    type(e), str(e), fname, exc_tb.tb_lineno)
-                )
-                log.exception(e)
-            track.plot_coverages(ax, gr, gr2)
-
-            axis_list.append(ax)
-
-        margins = self.properties['margins']
-        fig.subplots_adjust(wspace=0, hspace=0.0,
-                            left=margins['left'],
-                            right=margins['right'],
-                            bottom=margins['bottom'],
-                            top=margins['top'])
+        whole_fig_spec = fig.add_gridspec(1, 1, left=0, right=1, bottom=0, top=1)[0, 0]
+        self._plot_into(fig, whole_fig_spec, gr, gr2)
 
         if close_fig:
             plt.close()
