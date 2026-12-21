@@ -254,11 +254,12 @@ class TabFileReader(abc.ABC):
 def _dict_to_gtf_attr(attr_dict):
     """Convert a dictionary to a GTF attribute string. 
     For recovery the GTF attribute column fetched by TabFileReaderWithOxbow. """
-    valid_items = {
-        k: v for k, v in attr_dict.items()
-        if v is not None and v != ''
-    }
-    return ' '.join([f'{k} "{v}";' for k, v in valid_items.items()])
+    parts = []
+    for key, value in attr_dict.items():
+        # Repeatable keys such as "tag" arrive as arrays; GTF writes one entry per value.
+        values = value if isinstance(value, (list, tuple, np.ndarray)) else [value]
+        parts.extend(f'{key} "{item}";' for item in values if item is not None and item != '')
+    return ' '.join(parts)
 
 
 class TabFileReaderWithOxbow(TabFileReader):
