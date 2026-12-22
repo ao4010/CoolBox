@@ -16,3 +16,4 @@ numpydoc
 fire
 oxbow>=0.4.2
 plotly
+anywidget

@@ -46,6 +46,7 @@ dependencies = [
     "fire",
     "oxbow>=0.4.2",
     "plotly",
+    "anywidget",
 ]
 
 [project.optional-dependencies]
